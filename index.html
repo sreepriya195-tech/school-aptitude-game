@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Tech Aptitude Challenge</title>
+
+<style>
+/* ---------------- NEON CIRCUIT BACKGROUND ---------------- */
+canvas{
+    position:fixed;
+    top:0;left:0;
+    width:100%;height:100%;
+    z-index:-2;
+    background:black;
+}
+body::before{
+    content:"";
+    position:fixed;
+    top:0;left:0;
+    width:100%;height:100%;
+    background:rgba(0,0,0,0.45);
+    z-index:-1;
+}
+
+/* ---------------- UI ---------------- */
+body{
+    margin:0;
+    font-family: 'Gill Sans', 'Gill Sans MT', Calibri, 'Trebuchet MS', sans-serif;
+    color:#00eaff;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    height:100vh;
+    overflow:hidden;
+}
+
+.container,.welcome{
+    width:100%;
+    max-width:600px;
+    background:rgba(15,15,20,.92);
+    padding:30px;
+    border-radius:20px;
+    text-align:center;
+    border:2px solid #00eaff;
+    box-shadow:0 0 30px #00eaff;
+}
+
+h2,h1{
+    text-shadow:0 0 15px #00eaff;
+}
+
+#mainTimer{
+    font-size:44px;
+    font-weight:bold;
+    color:#21f05f;
+    text-shadow:0 0 25px #48eb2b;
+    margin-bottom:15px;
+}
+
+/* -------- QUESTION BOX FIX -------- */
+#question{
+
+    font-family: 'Gill Sans', 'Gill Sans MT', Calibri, 'Trebuchet MS', sans-serif;
+    font-size: 20px !important;
+    line-height: 1.3;
+    color: #00f2ff !important;
+    text-align: left;
+    margin: 15px 0 25px 0;
+    display: block;
+    min-height: 120px;
+    margin-bottom: 20px;
+    white-space: pre-line;   /* IMPORTANT for multi-line questions */
+}
+
+
+
+
+/* -------- OPTION BUTTON SIZE -------- */
+.option{
+    border:3px solid #00eaff;
+    border-radius:14px;
+
+    padding:.0001px 20px;   /* ⬅ increases height & width */
+    margin:8px 0;      /* ⬅ gap between options */
+
+    font-size:20px;     /* ⬅ text size */
+    min-height:45px;    /* ⬅ consistent button height */
+
+    cursor:pointer;
+    background:#0d0d0d;
+    text-align:left;
+
+    display:flex;
+    align-items:center;
+}
+
+
+.option:hover{background:#022;}
+.option.selected{
+    background:#033;
+    border-color:#21f05f;
+}
+
+/* BUTTON STYLE (USED FOR NEXT BUTTON ALSO) */
+button{
+    width:100%;
+    padding:15px;
+    margin-top:15px;
+    background: linear-gradient(90deg, #00f2ff, #8a2be2, #ff00ff);
+    color:rgb(244,245,248);
+    border:none;
+    border-radius:12px;
+    font-size:18px;
+    cursor:pointer;
+    text-transform:uppercase;
+    font-weight:bold;
+}
+button:hover{
+    background: linear-gradient(90deg, #00f2ff, #8a2be2, #ff00ff);
+
+}
+button:disabled{
+    background:#555;
+    cursor:not-allowed;
+}
+
+/* GRADIENT BEGIN BUTTON */
+.begin-btn{
+    background: linear-gradient(90deg, #00f2ff, #8a2be2, #ff00ff);
+    color: #ffffff;
+    
+    transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.begin-btn:hover{
+    background: linear-gradient(90deg, #00f2ff, #8a2be2, #ff00ff);
+    transform: scale(1.05);
+    
+}
+
+
+.progress-container{
+    width:100%;
+    height:15px;
+    background:#222;
+    border-radius:10px;
+    margin:20px 0;
+}
+.progress-bar{
+    height:100%;
+    width:0%;
+    background:linear-gradient(to right,#00eaff,#ea2bff);
+    border-radius:10px;
+}
+
+#challenge{display:none;}
+</style>
+</head>
+
+<body>
+
+<canvas id="circuit"></canvas>
+
+
+<!-- WELCOME SCREEN -->
+<div class="welcome" id="welcomeScreen">
+    <h1>Tech Aptitude Challenge</h1>
+    <div class="rules">
+        <h3>📜Game Rules</h3>
+        Total Questions: <b>10 MCQs</b><br>
+        Each correct answer carries <b>5 points</b><br>
+        You can move to the next question only after selecting an option<br>
+        Answers cannot be changed once you proceed<br>
+        Final score and results will be shown at theend
+    </div>
+    <button class="begin-btn" onclick="startChallenge()">Begin Challenge</button>
+
+</div>
+
+<!-- QUIZ SCREEN -->
+<div class="container" id="challenge">
+    <div id="mainTimer">0:00</div>
+    <h2 id="title"></h2>
+
+    <div class="progress-container">
+        <div class="progress-bar" id="progress"></div>
+    </div>
+
+    <p id="question"></p>
+    <div id="options"></div>
+
+    <!-- NEXT BUTTON -->
+    <button id="nextBtn" onclick="nextQuestion()" disabled>Next</button>
+</div>
+
+<script>
+/* ------------ NEON CIRCUIT ANIMATION ------------ */
+const canvas=document.getElementById("circuit");
+const ctx=canvas.getContext("2d");
+
+function resize(){
+    canvas.width=innerWidth;
+    canvas.height=innerHeight;
+}
+resize();
+window.onresize=resize;
+
+let nodes=[];
+for(let i=0;i<70;i++){
+    nodes.push({
+        x:Math.random()*canvas.width,
+        y:Math.random()*canvas.height,
+        vx:(Math.random()-0.5)*0.6,
+        vy:(Math.random()-0.5)*0.6
+    });
+}
+
+setInterval(()=>{
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    for(let a of nodes){
+        for(let b of nodes){
+            let d=Math.hypot(a.x-b.x,a.y-b.y);
+            if(d<140){
+                ctx.beginPath();
+                ctx.moveTo(a.x,a.y);
+                ctx.lineTo(b.x,b.y);
+                ctx.strokeStyle=`rgba(0,255,255,${1-d/140})`;
+                ctx.stroke();
+            }
+        }
+        ctx.beginPath();
+        ctx.arc(a.x,a.y,2,0,Math.PI*2);
+        ctx.fillStyle="#00eaff";
+        ctx.fill();
+
+        a.x+=a.vx;
+        a.y+=a.vy;
+
+        if(a.x<0||a.x>canvas.width) a.vx*=-1;
+        if(a.y<0||a.y>canvas.height) a.vy*=-1;
+    }
+},30);
+/* ------------ QUESTIONS ------------ */
+const questions = [
+{
+q:`1. Find the missing letter in the series:
+A, D, G, J, _
+
+ഈ സീരീസിലെ നഷ്ടമായ അക്ഷരം കണ്ടെത്തുക:
+A, D, G, J, _`,
+options:["K","L","M","N"],
+ans:1
+},
+{
+q:`2. In each of the following questions, numbers given in four out of the five alternatives have a certain relationship.
+Choose the one pair which does NOT belong to the group.
+
+താഴെ കൊടുത്തിരിക്കുന്ന ചോദ്യങ്ങളിൽ, അഞ്ച് ഓപ്ഷനുകളിൽ നാല് കൂട്ടുകെട്ടുകൾക്ക് ഒരേ ബന്ധമുണ്ട്.
+ആ ബന്ധത്തിലല്ലാത്തത് തിരഞ്ഞെടുക്കുക.`,
+options:["2 : 6","5 : 15","7 : 21","9 : 27","8 : 20"],
+ans:4
+},
+{
+q:`3. Find the missing number in the series:
+1, 4, 9, 16, ?
+
+സീരീസിലെ നഷ്ടമായ സംഖ്യ കണ്ടെത്തുക:
+1, 4, 9, 16, ?`,
+options:["20","25","24","18"],
+ans:1
+},
+{
+q:`4. In a certain code, letters are replaced by numbers according to their alphabetical position (A=1, B=2, … Z=26).
+If CAT is coded as 312, then what is the code for DOG?
+
+ഒരു നിശ്ചിത കോഡിൽ, അക്ഷരങ്ങളെ അവയുടെ അക്ഷരമാല സ്ഥാനമനുസരിച്ച് സംഖ്യകളാക്കി മാറ്റുന്നു.
+CAT = 312 ആണെങ്കിൽ DOG-ന്റെ കോഡ് എന്താണ്?`,
+options:["417","415","426","427"],
+ans:0
+},
+{
+q:`5. Pointing to a photograph, a person says,
+"She is the mother of my father."
+How is the woman in the photograph related to the man?
+
+"അവൾ എന്റെ പിതാവിന്റെ അമ്മയാണ്."
+ആ സ്ത്രീ ആ വ്യക്തിയോട് എങ്ങനെ ബന്ധപ്പെട്ടു?`,
+options:["Sister","Mother","Grandmother","Aunt","Niece"],
+ans:2
+},
+{
+q:`6. Pointing to a photograph, a person says,
+"He is the father of my brother."
+How is the man related to the speaker?
+
+"അവൻ എന്റെ സഹോദരന്റെ പിതാവാണ്."
+ആ പുരുഷൻ ആ വ്യക്തിയോട് എങ്ങനെ ബന്ധപ്പെട്ടു?`,
+options:["Brother","Father","Uncle","Cousin","Son"],
+ans:1
+},
+{
+q:`7. Rahul walked North 10 m, then South 4 m, then North 6 m.
+How far is he from his starting point?
+
+രാഹുൽ 10 മീറ്റർ വടക്ക്, 4 മീറ്റർ തെക്ക്, വീണ്ടും 6 മീറ്റർ വടക്ക് നടന്നു.
+അവൻ ആരംഭസ്ഥാനത്തിൽ നിന്ന് എത്ര ദൂരം അകലെയാണ്?`,
+options:["2 m","12 m","10 m","6 m"],
+ans:1
+},
+{
+q:`8. In a row of boys, Rajan is 3rd from the left.
+If there are 10 boys in the row, what is his position from the right?
+
+ഒരു വരിയിൽ രാജൻ ഇടത്തുനിന്ന് മൂന്നാമനാണ്.
+വരിയിൽ 10 കുട്ടികളുണ്ടെങ്കിൽ, അവൻ വലത്തുനിന്ന് എത്രാമനാണ്?`,
+options:["7th","6th","5th","4th"],
+ans:0
+},
+{
+q:`9. How many B’s are there in the series which are immediately preceded by A and followed by C?
+
+താഴെ കൊടുത്തിരിക്കുന്ന സീരീസിൽ A-യുടെ പിന്നാലെയും C-യുടെ മുമ്പിലുമായി വരുന്ന B-കളുടെ എണ്ണം എത്ര?
+
+Series: ABCABACABC`,
+options:["1","2","3","4","None of these"],
+ans:2
+},
+{
+q:`10. Village A is north of village B.
+If a person goes from B to A, which direction is he moving?
+
+ഗ്രാമം A, ഗ്രാമം B-ന്റെ വടക്കാണ്.
+ഒരു വ്യക്തി B-യിൽ നിന്ന് A-യിലേക്ക് പോകുമ്പോൾ ഏതു ദിശയിലാണ് സഞ്ചരിക്കുന്നത്?`,
+options:["North","South","East","West"],
+ans:0
+}
+];
+
+let current = 0;
+let selected = null;
+let answers = [];
+let startTime, timer;
+
+
+/* ------------ GAME LOGIC ------------ */
+function startChallenge(){
+    document.getElementById("welcomeScreen").style.display="none";
+    document.getElementById("challenge").style.display="block";
+    startTime=new Date();
+    timer=setInterval(updateTimer,1000);
+    loadQuestion();
+}
+
+function updateTimer(){
+    let s=Math.floor((new Date()-startTime)/1000);
+    document.getElementById("mainTimer").textContent=
+    `${Math.floor(s/60)}:${(s%60).toString().padStart(2,"0")}`;
+}
+
+function loadQuestion(){
+    if(current>=questions.length){endGame();return;}
+    selected=null;
+    document.getElementById("nextBtn").disabled=true;
+    document.getElementById("title").textContent=`Question ${current+1}/10`;
+    document.getElementById("question").innerText = questions[current].q;
+    document.getElementById("progress").style.width=
+    (current/questions.length)*100+"%";
+
+    let opt=document.getElementById("options");
+    opt.innerHTML="";
+    questions[current].options.forEach((o,i)=>{
+        let d=document.createElement("div");
+        d.className="option";
+        d.textContent=o;
+        d.onclick=()=>selectOption(d,i);
+        opt.appendChild(d);
+    });
+}
+
+function selectOption(el,i){
+    document.querySelectorAll(".option").forEach(o=>o.classList.remove("selected"));
+    el.classList.add("selected");
+    selected=i;
+    document.getElementById("nextBtn").disabled=false;
+}
+
+function nextQuestion(){
+    answers.push(selected);
+    current++;
+    loadQuestion();
+}
+
+function endGame(){
+    clearInterval(timer);
+    let correct=0,html="<h2>Results</h2>";
+    questions.forEach((q,i)=>{
+        let ok=answers[i]===q.ans;
+        if(ok) correct++;
+        html+=`<p>Q${i+1}: ${ok?"✅ Correct":"❌ Wrong"}</p>`;
+    });
+    let score=correct*5;
+    let t=Math.floor((new Date()-startTime)/1000);
+    document.getElementById("challenge").innerHTML=
+    `${html}
+    <h3>Correct: ${correct}/10</h3>
+    <h2>Score: ${score}/50</h2>
+    <p>Time: ${Math.floor(t/60)}m ${t%60}s</p>`;
+}
+</script>
+
+</body>
+</html>
